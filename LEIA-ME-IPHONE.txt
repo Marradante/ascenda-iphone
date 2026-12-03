@@ -1,0 +1,85 @@
+ASCENDA NO IPHONE
+=================
+
+Este é o site do Ascenda no GitHub Pages. Ele serve para duas coisas:
+- é o endereço das páginas que a App Store pede: privacidade.html e suporte.html;
+- abre o Ascenda no Safari, e dá para pôr na Tela de Início (ganha ícone, abre em tela
+  cheia, funciona sem internet). É o jeito de usar no iPhone enquanto o app da App Store
+  não sai.
+
+Você faz isto uma vez só (leva uns 5 minutos):
+
+
+1) DESCOMPACTE O ZIP
+   No computador: botão direito no ascenda-iphone.zip > Extrair tudo.
+   No celular: abra o ZIP no app Arquivos e toque em Extrair.
+   Vão aparecer 16 arquivos soltos (index.html, sw.js, privacidade.html, ícones, fontes...).
+
+
+2) CRIE UM REPOSITÓRIO NOVO NO GITHUB, SÓ PARA O IPHONE
+   Entre em github.com > botão "+" (ou "New") > New repository
+   - Repository name: ascenda-iphone
+   - Marque PUBLIC (o GitHub só publica sites de graça em repositório público)
+   - Marque "Add a README file"
+   - Create repository
+
+   IMPORTANTE: não use o repositório do Android. Ele precisa continuar PRIVADO,
+   porque tem o arquivo ascenda.keystore, que assina o seu app.
+   Neste repositório novo não vai nada secreto.
+
+
+3) ENVIE OS ARQUIVOS
+   No repositório ascenda-iphone: Add file > Upload files
+   Selecione TODOS os arquivos que saíram do ZIP (pode ser todos de uma vez)
+   e toque em "Commit changes".
+
+
+4) LIGUE O SITE
+   Settings (Configurações) > Pages
+   - Source: Deploy from a branch
+   - Branch: main   e pasta   / (root)
+   - Save
+   Espere 1 ou 2 minutos e atualize a página. Lá em cima aparece o endereço:
+       https://SEU-USUARIO.github.io/ascenda-iphone/
+
+
+   Guarde estes dois endereços para o App Store Connect:
+       Política de privacidade: https://SEU-USUARIO.github.io/ascenda-iphone/privacidade.html
+       Suporte:                 https://SEU-USUARIO.github.io/ascenda-iphone/suporte.html
+
+
+5) INSTALE NO IPHONE
+   Abra esse endereço no SAFARI (tem que ser o Safari)
+   Toque em Compartilhar (o quadrado com a seta para cima)
+   Role e toque em "Adicionar à Tela de Início" > Adicionar
+   Pronto: abra sempre pelo ícone do Ascenda.
+
+   Dica: instale antes de começar a usar. O que for anotado no Safari fica só no
+   Safari; o app do ícone tem a memória dele.
+
+
+LEVAR SEU PROGRESSO DO ANDROID PARA O IPHONE
+   No Android: Ficha > Backup dos seus dados > Salvar no Google Drive
+   (ou "Salvar no celular" e mande o arquivo pelo WhatsApp ou e-mail para o iPhone).
+   No iPhone, pelo ícone do Ascenda: Ficha > Backup dos seus dados > Importar backup
+   e escolha o arquivo (no Drive ou no app Arquivos). O backup leva tudo, até as fotos.
+
+
+ATUALIZAR DEPOIS
+   Quando eu te mandar um ascenda-iphone.zip novo: descompacte e envie os arquivos
+   de novo em Add file > Upload files (os com o mesmo nome são trocados).
+   Na próxima vez que o app abrir com internet, ele já pega a versão nova.
+
+
+O QUE FUNCIONA E O QUE NÃO FUNCIONA NO IPHONE
+   Funciona: missões, comida e receitas, sono, estante (livros, filmes, séries),
+   treinos, fotos, amigos e código de amigo (com internet), backup, sem internet.
+
+   Não funciona (o iPhone não deixa site instalado fazer isso):
+   - alarmes e frases motivacionais com o app fechado (só aparecem com ele aberto)
+   - widget na tela inicial
+   - contar passos sozinho (no iPhone as caminhadas são marcadas à mão)
+   - assinatura do Pro (por enquanto só existe no Android)
+
+   Para ter tudo isso no iPhone, só com um app de verdade publicado pela Apple
+   (conta de desenvolvedor da Apple, US$ 99 por ano).

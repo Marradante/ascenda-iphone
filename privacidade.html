@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Privacidade do Ascenda</title>
+<meta name="description" content="Como o Ascenda trata os seus dados: quase tudo fica só no seu celular.">
+<style>
+:root{--bg:#F7F2FF;--card:#FFFFFF;--ink:#1D1530;--ink2:#5B5270;--line:#E4DAF7;--pri:#6C2BD9}
+@media (prefers-color-scheme: dark){:root{--bg:#0D0819;--card:#171028;--ink:#F3EEFF;--ink2:#B7ADCF;--line:#2B2142;--pri:#B48CFF}}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 16px/1.6 "Figtree",system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+main{max-width:680px;margin:0 auto;padding:calc(20px + env(safe-area-inset-top,0px)) 16px calc(40px + env(safe-area-inset-bottom,0px))}
+h1{font-size:28px;line-height:1.2;margin:8px 0 4px}
+h2{font-size:18px;line-height:1.3;margin:28px 0 6px}
+p,li{color:var(--ink2);max-width:64ch}
+ul{padding-left:20px}
+b{color:var(--ink)}
+a{color:var(--pri)}
+.resumo{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 16px;margin:18px 0}
+.resumo p{margin:6px 0}
+.voltar{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 14px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:600 15px/1 inherit;cursor:pointer}
+.voltar[hidden]{display:none}
+small{color:var(--ink2)}
+</style>
+</head>
+<body>
+<main>
+  <button class="voltar" id="voltar" type="button" hidden>‹ Voltar ao app</button>
+  <h1>Privacidade do Ascenda</h1>
+  <small>Atualizada em 3 de dezembro de 2026</small>
+
+  <div class="resumo">
+    <p><b>Em poucas palavras:</b> o Ascenda funciona no seu celular. Não tem cadastro, não tem anúncios, não rastreia você e não vende dados.</p>
+    <p>A única coisa que sai do celular é o cartão do código de amigo, e só se você criar um.</p>
+  </div>
+
+  <h2>O que fica só no seu celular</h2>
+  <p>Tudo o que você anota no app fica guardado no próprio aparelho: o seu perfil (nome, idade, altura, peso e objetivo), as missões, os hábitos, a comida, a água, o sono, o ciclo menstrual (se você usar), os treinos, a estante de livros, filmes e séries, as fotos e os alarmes.</p>
+  <p>Esses dados só saem do celular quando você mesmo salva ou envia um backup (por exemplo, no app Arquivos, no iCloud Drive ou no Google Drive).</p>
+
+  <h2>Passos e caminhada (app Saúde e Health Connect)</h2>
+  <p>Se você escolher conectar, o Ascenda <b>lê</b> do app Saúde (iPhone) ou do Health Connect (Android) os passos, a distância e os exercícios do dia, só para marcar sozinho as missões de caminhada. O app não escreve nada lá.</p>
+  <p>Esses números ficam no seu celular. Eles não são enviados para nenhum servidor, não são usados para publicidade e não são compartilhados com ninguém. Você pode desconectar quando quiser, no app ou nos ajustes do celular.</p>
+
+  <h2>Código de amigo (opcional)</h2>
+  <p>Se você criar um código de amigo, guardamos num servidor (Supabase, em São Paulo, Brasil) um cartão com:</p>
+  <ul>
+    <li>o apelido que você escolher;</li>
+    <li>o seu placar da semana, o nível e a sequência de dias;</li>
+    <li>a data da última atualização;</li>
+    <li>até 10 títulos da sua estante que o app mostra para os amigos;</li>
+    <li>quais códigos adicionaram quais, para a amizade aparecer dos dois lados.</li>
+  </ul>
+  <p>Não guardamos nome completo, e-mail, telefone, localização nem dados de saúde. Só quem tem o seu código vê o cartão. Para apagar tudo do servidor, abra Amigos e toque em <b>Apagar o meu código</b>.</p>
+
+  <h2>Notificações</h2>
+  <p>Os alarmes e as frases são marcados no próprio celular. Nenhum servidor manda notificações para você.</p>
+
+  <h2>Fotos e câmera</h2>
+  <p>O app só usa a câmera ou as suas fotos quando você escolhe adicionar uma foto. Elas ficam guardadas no celular.</p>
+
+  <h2>Assinatura do Pro</h2>
+  <p>A assinatura é feita pela App Store (iPhone) ou pela Google Play (Android). Quem cuida do pagamento é a Apple ou o Google; o Ascenda não recebe os dados do seu cartão.</p>
+
+  <h2>Crianças</h2>
+  <p>O Ascenda não é feito para crianças menores de 13 anos e não coleta dados de crianças de propósito.</p>
+
+  <h2>Os seus direitos</h2>
+  <p>Pela LGPD, você pode pedir para ver, corrigir ou apagar os seus dados. Como quase tudo fica no seu celular, você mesmo controla: na Ficha, <b>Apagar tudo e recomeçar</b> apaga os dados do app; em Amigos, <b>Apagar o meu código</b> apaga o cartão do servidor; e desinstalar o app apaga tudo o que estava nele.</p>
+
+  <h2>Mudanças nesta política</h2>
+  <p>Se algo mudar, esta página será atualizada, com a data nova no topo.</p>
+
+  <h2>Contato</h2>
+  <p id="contato">Dúvidas ou pedidos sobre os seus dados: <a href="mailto:__EMAIL_CONTATO__">__EMAIL_CONTATO__</a>.</p>
+</main>
+<script>
+  (function () {
+    var c = document.getElementById('contato');
+    if (c && c.textContent.indexOf('__EMAIL') >= 0) c.textContent = 'Dúvidas ou pedidos sobre os seus dados: use o contato de suporte da página do Ascenda na loja de apps.';
+    var v = document.getElementById('voltar');
+    var noApp = location.protocol !== 'http:' && location.protocol !== 'https:';
+    if (v && (noApp || history.length > 1)) { v.hidden = false; v.onclick = function () { if (history.length > 1) history.back(); else location.href = 'index.html'; }; }
+  })();
+</script>
+</body>
+</html>
