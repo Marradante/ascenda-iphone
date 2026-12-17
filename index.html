@@ -507,6 +507,18 @@ hr.sep{border:0;border-top:1px solid var(--line);margin:2px 0;width:100%}
 .pro-plano.on{border-color:var(--primary);background:color-mix(in srgb,var(--primary) 12%,var(--surface))}
 .pro-plano .num{font-weight:800}
 .pro-selo{position:absolute;top:-10px;right:10px;padding:2px 8px;border-radius:999px;background:var(--grad);color:#fff;font-size:calc(11px*var(--fs,1));font-weight:800}
+.pro-plano.vit{grid-column:1/-1}
+.pro-linha{list-style:none;margin:0 0 0 8px;padding:0;display:grid;gap:10px;border-left:2px solid var(--line)}
+.pro-linha li{position:relative;padding-left:16px;display:grid;gap:1px}
+.pro-linha li::before{content:'';position:absolute;left:-8px;top:3px;width:14px;height:14px;border-radius:50%;background:var(--surface2);border:2px solid var(--line);box-sizing:border-box}
+.pro-linha li.on::before{background:var(--primary);border-color:var(--primary)}
+.pro-linha span{color:var(--ink2);font-size:calc(13px*var(--fs,1))}
+.pro-mais summary{cursor:pointer;color:var(--primary);font-weight:700;min-height:32px;display:flex;align-items:center}
+.pro-mais .pro-lista{margin-top:10px}
+.pro-convite{display:flex;gap:12px;align-items:center;text-align:left;padding:12px;border-radius:16px;border:1px dashed var(--line);background:transparent;color:var(--ink);width:100%;font:inherit}
+.desp-preco{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.desp-preco s{color:var(--ink2)}
+.desp-preco b{font-size:calc(32px*var(--fs,1));font-family:var(--font-d);font-weight:800}
 .pro-teaser{border-color:color-mix(in srgb,var(--primary) 40%,var(--line))}
 .est-barras{display:grid;grid-template-columns:repeat(12,1fr);gap:6px;align-items:end;height:110px}
 .est-barras div{display:grid;grid-template-rows:1fr auto;height:100%;gap:4px;text-align:center}
@@ -1222,8 +1234,11 @@ function aplicarVisual() {
 corDoTopo();
 try { matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => aplicarVisual()); } catch (e) {}
 const dataCurta = ms => new Date(ms).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
+let quasePend = false;
 function avisoFimPro() {
   const r = RC(), cf = contaFim();
+  // só conta como visto quando a janela abre de fato (com outra janela aberta, tenta no próximo desenho da tela)
+  if (cf > Date.now() && cf - Date.now() <= 2 * 864e5 + 36e5 && lsGet(LS + '.contaQuase') !== cf && !assinaturaPlay() && state.profile && !quasePend) { quasePend = true; setTimeout(() => { quasePend = false; if (!$('#layer').innerHTML && lsGet(LS + '.contaQuase') !== cf) { lsSet(LS + '.contaQuase', cf); proLayer('quaseFim'); } }, 1500); }
   if (cf && cf <= Date.now() && lsGet(LS + '.contaFimVisto') !== cf && !proAtivo() && state.profile) { lsSet(LS + '.contaFimVisto', cf); setTimeout(() => { if (!$('#layer').innerHTML) proLayer('fimTeste'); }, 1500); }
   if (r.proAte && r.proAte <= Date.now() && r.fimVisto !== r.proAte) { r.fimVisto = r.proAte; save(); setTimeout(() => toast(proAVenda() ? 'Seus dias de Pro acabaram. Os prêmios que você pegou continuam seus.' : 'Seus dias de Pro acabaram. Os prêmios do Pro que você pegou continuam seus.'), 400); }
 }
@@ -1330,6 +1345,7 @@ function checkStreak() {
     s.count = s.last === yesterdayKey() ? s.count + 1 : 1;
     s.last = hoje; s.best = Math.max(s.best || 0, s.count);
     toast('Dia cumprido. Sequência de ' + s.count + (s.count === 1 ? ' dia' : ' dias'));
+    if (s.count === 7 || s.count === 30) pedirAvaliacao(s.count);
     if (s.count % 7 === 0) { d.bonus = 150; addXP(150, 'disciplina', 'semana completa'); if (n0(s.escudos) < 2) { s.escudos = n0(s.escudos) + 1; setTimeout(() => toast('Você ganhou um escudo: ele protege a sequência se você perder um dia'), 900); } }
   } else if (feitas < 3 && s.last === hoje && s.prev) {
     // o dia deixou de ter 3 missões: a sequência volta ao que era antes de hoje contar
@@ -1761,9 +1777,16 @@ function posAvaliacao() {
     if (n) { save(); render(); toast(n === 1 ? '1 alarme colocado no app Relógio' : n + ' alarmes colocados no app Relógio'); }
   }
 }
+// no celular, avisa 2 dias antes do fim do mês grátis, mesmo com o app fechado (só naquele dia)
+function alarmeFimPro() {
+  const cf = contaFim(); if (!cf || !state.profile || assinaturaPlay()) return [];
+  const q = new Date(cf - 2 * 864e5), hora = horaMotivDia(), hm = hora.split(':').map(Number); q.setHours(hm[0], hm[1], 0, 0);
+  if (q.getTime() <= Date.now()) return [];
+  return [{ id: 'fim-pro', hora, data: dkey(q), titulo: 'Seu mês grátis do Pro acaba em 2 dias', texto: 'Nada é cobrado: depois, o Pro desliga sozinho. Se quiser continuar com o Pro, abra o app e escolha um plano.', dias: [0, 1, 2, 3, 4, 5, 6], leve: true }];
+}
 function sincAlarmes() {
   if (!NAT) return;
-  const lista = state.profile ? state.alarms.filter(a => a.on && a.dias && a.dias.length && /^\d\d:\d\d$/.test(a.hora) && !noRelogio(a)).map(a => ({ id: String(a.id), hora: a.hora, titulo: String(a.titulo || 'Ascenda'), texto: String(a.desc || ''), dias: a.dias.slice() })).concat(alarmesMotiv()) : [];
+  const lista = state.profile ? state.alarms.filter(a => a.on && a.dias && a.dias.length && /^\d\d:\d\d$/.test(a.hora) && !noRelogio(a)).map(a => ({ id: String(a.id), hora: a.hora, titulo: String(a.titulo || 'Ascenda'), texto: String(a.desc || ''), dias: a.dias.slice() })).concat(alarmesMotiv(), alarmeFimPro()) : [];
   const sig = JSON.stringify(lista); if (sig === alarmSig) return;
   alarmSig = sig; nat('agendarAlarmes', sig);
 }
@@ -2168,8 +2191,8 @@ function obCommit() {
   ob.active = false; ob.step = 0; ob.err = '';
   save();
   setRoute('hoje');
-  if (novo) toast('Avaliação concluída. Cumpra as missões de hoje para ganhar o primeiro XP');
-  if (novo) setTimeout(() => { if (!$('#layer').innerHTML && contaOferta()) proLayer('boasvindas'); }, 2200);
+  // cadastro novo: o plano montado e, em seguida, o Pro (com "Agora não")
+  if (novo) setTimeout(() => { if (!$('#layer').innerHTML && state.profile) planoProntoLayer(); else toast('Avaliação concluída. Cumpra as missões de hoje para ganhar o primeiro XP'); }, 250);
 }
 
 /* ---------- Vida: o que melhora a vida fora do treino (filmes, receitas, sonhos, pessoas, desafios, roda da vida, cartas, humor) ---------- */
@@ -3326,10 +3349,32 @@ function planosVer() {
   const din = (v, moeda) => { try { return new Intl.NumberFormat('pt-BR', { style: 'currency', currency: moeda || 'BRL' }).format(v); } catch (e) { return String(Math.round(v * 100) / 100); } };
   if (a) { const mes = n0(a.valor) / 12, eco = m && n0(m.valor) > 0 ? Math.round((1 - mes / n0(m.valor)) * 100) : 0; o.anual = ['Anual', a.preco + ' por ano', 'Sai ' + din(mes, a.moeda) + ' por mês' + (eco > 0 ? ' · ' + eco + '% a menos' : '')]; }
   if (m) o.mensal = ['Mensal', m.preco + ' por mês', 'Sem compromisso'];
+  const v = l.planos.vitalicio;
+  if (v && v.preco) o.vitalicio = ['Vitalício', v.preco + ' uma vez', 'Pague uma vez, Pro para sempre'];
   return o;
 }
+// comprou o vitalício nesta conta da loja
+const vitalicioMeu = () => !!(NAT && typeof NAT.proVitalicio === 'function' && nat('proVitalicio') === true);
+// segunda oferta (uma vez só): anual com desconto no 1º ano, configurada na Google Play com o ID "despedida"
+function despedidaInfo() {
+  const l = lojaInfo(), d = l && l.despedida, a = l && l.planos && l.planos.anual;
+  return d && d.preco && a && n0(a.valor) > n0(d.valor) && n0(d.valor) > 0 ? { preco: d.preco, valor: n0(d.valor), normal: a.preco, eco: Math.round((1 - n0(d.valor) / n0(a.valor)) * 100) } : null;
+}
+const despedidaPode = () => !IOS_APP && temBilling() && !proAtivo() && !contaOferta() && !lsGet(LS + '.despedida') && !!despedidaInfo();
+function despedidaLayer() {
+  const d = despedidaInfo(); if (!d) return;
+  lsSet(LS + '.despedida', Date.now());
+  $('#layer').innerHTML = `<div class="layer" role="dialog" aria-modal="true" aria-labelledby="desp-t"><div class="card dialog stack pro-dlg">
+    <div class="pro-topo"><span class="tag pro">Oferta para você</span><h3 id="desp-t" tabindex="-1">Ascenda Pro anual por ${esc(d.preco)} no 1º ano</h3><p class="muted">${d.eco}% a menos que o preço normal. Esta oferta aparece só esta vez.</p></div>
+    <div class="desp-preco"><s>${esc(d.normal)}</s><b class="num">${esc(d.preco)}</b><small class="muted">no 1º ano</small></div>
+    <button class="btn key pri full" data-a="despAssinar">Quero por ${esc(d.preco)}</button>
+    <small class="muted" style="text-align:center">${esc(d.preco)} pelo 1º ano. Depois, ${esc(d.normal)} por ano. A assinatura renova sozinha até você cancelar. Cancele quando quiser no Google Play (toque na sua foto > Pagamentos e assinaturas > Assinaturas).</small>
+    <button class="link" data-a="askNo" style="justify-self:center">Não, obrigado</button></div></div>`;
+  const h = $('#desp-t'); if (h) h.focus();
+}
 function proNota(r, l) {
-  if (contaOferta()) { const P = planosVer(), d = contaDias(); return 'Sem cartão: ' + (d === 30 ? '1 mês' : d + ' dias') + ' com tudo do Pro. Depois, ' + (P.mensal ? P.mensal[1] : '') + (P.anual ? ' ou ' + P.anual[1] : '') + ', só se você assinar. Se não assinar, o Pro desliga sozinho e você continua com o app grátis.'; }
+  if (!contaOferta() && l && proSel === 'vitalicio' && l.planos.vitalicio) return 'Pagamento único de ' + l.planos.vitalicio.preco + '. Sem assinatura e sem renovação: o Pro fica seu para sempre nesta conta ' + (IOS_APP ? 'Apple' : 'Google') + '.';
+  if (contaOferta()) { const P = planosVer(), d = contaDias(); return 'Sem cartão: ' + (d === 30 ? '1 mês' : d + ' dias') + ' com tudo do Pro. Depois, ' + (P.mensal ? P.mensal[1] : '') + (P.anual ? ' ou ' + P.anual[1] : '') + ', só se você assinar. Se não assinar, o Pro desliga sozinho e você continua com o app grátis. Vale uma vez por conta Google.'; }
   if (l) {
     const p = l.planos[proSel] || {}, per = proSel === 'anual' ? 'ano' : 'mês', dias = n0(l.testeDias);
     const comeco = (l.teste && dias ? 'Grátis por ' + plural(dias, 'dia', 'dias') + ', depois ' : '') + (p.preco || '') + ' por ' + per + '. A assinatura renova sozinha até você cancelar. ';
@@ -3337,8 +3382,8 @@ function proNota(r, l) {
   }
   if (temBilling()) return 'A cobrança só começa depois dos 7 dias. Cancele quando quiser na Google Play.';
   if (contaPronta()) return 'O mês grátis já foi usado.' + (NAT ? ' A assinatura pela Google Play chega em breve.' : ' A assinatura é feita pelo app Android, na Google Play.');
-  if (r.testeUsado) return IOS || NAT ? 'O seu teste grátis já foi usado neste aparelho. Subindo de nível, você ganha mais dias de Pro na trilha.' : 'O seu teste grátis já foi usado neste aparelho.';
-  return IOS || NAT ? '7 dias de Pro neste aparelho, sem cobrança.' : '7 dias de Pro neste aparelho, sem cobrança. Depois, a assinatura é pela Google Play.';
+  if (contaPode() && !contaUsou()) return '1 mês grátis com a sua conta Google, sem cartão. Vale uma vez por conta.';
+  return IOS || NAT ? 'Subindo de nível, você ganha dias de Pro na trilha.' : 'O Pro é pelo app Android: baixe na Google Play e ganhe 1 mês grátis com a sua conta Google, sem cartão.';
 }
 const proTag = '<span class="tag pro">Pro</span>';
 // o app avisa o resultado da compra ou da restauração
@@ -3358,31 +3403,133 @@ function proBeneficios() {
   const N = [['check', 'Hábitos sem limite', 'No grátis, até ' + HAB_GRATIS + ' hábitos. Com o Pro, até ' + MAX_HAB + ', cada um com a sua missão.'],
     ['comida', 'Metas por refeição', 'Quanto de calorias e proteína cabe no café, no almoço e no jantar, e quanto ainda falta.'],
     ['lua', 'Estatísticas de sono', 'Média da semana e do mês, horário regular de deitar e o gráfico das últimas noites.']];
-  return treina ? N.concat(T, R, E, P) : N.concat(E, [['barras', 'Estatísticas da estante', 'Quantos terminou em cada mês, a sua nota média e o que mais gostou.']], R, P);
+  return proOrdenar(treina ? N.concat(T, R, E, P) : N.concat(E, [['barras', 'Estatísticas da estante', 'Quantos terminou em cada mês, a sua nota média e o que mais gostou.']], R, P));
+}
+// título e ordem dos benefícios pelo objetivo escolhido no cadastro
+const PRO_OBJ = {
+  perder: ['Chegue no seu peso com o Pro', 'Metas para cada refeição, hábitos sem limite e o relatório do mês com a linha do peso.', ['comida', 'check', 'evolucao', 'lua']],
+  ganhar: ['Ganhe músculo mais rápido com o Pro', 'Treinos do seu jeito, a evolução das cargas e a proteína certa em cada refeição.', ['treino', 'barras', 'comida', 'evolucao']],
+  forca: ['Veja a sua força crescer com o Pro', 'A evolução das cargas em cada exercício e treinos montados do seu jeito.', ['barras', 'treino', 'evolucao', 'comida']],
+  correr: ['Corra mais longe com o Pro', 'Monte a sua semana de treinos, veja a sua evolução e o relatório do mês completo.', ['treino', 'evolucao', 'barras', 'lua']],
+  saude: ['Crie a disciplina que fica com o Pro', 'Hábitos sem limite, estatísticas de sono e o relatório do mês para ver a sua evolução.', ['check', 'lua', 'evolucao', 'comida']]
+};
+function proOrdenar(L) {
+  const o = ((PRO_OBJ[(state.profile || {}).objetivo] || [])[2]) || [], rk = x => { const i = o.indexOf(x[0]); return i < 0 ? 99 : i; };
+  return L.map((x, i) => [x, i]).sort((a, b) => rk(a[0]) - rk(b[0]) || a[1] - b[1]).map(z => z[0]);
+}
+// como funciona o teste, passo a passo (o que acontece hoje, quando avisa e quando acaba)
+function proLinha(loja, planos) {
+  let L = null;
+  if (contaOferta()) { const d = contaDias(); L = [['Hoje', 'Tudo do Pro liberado, sem cartão'], ['Dia ' + Math.max(1, d - 2), 'O app avisa que o mês grátis está acabando'], ['Dia ' + d, 'O Pro desliga sozinho. Nada é cobrado']]; }
+  else if (loja && loja.teste && n0(loja.testeDias) && proSel !== 'vitalicio' && planos[proSel]) { const n = n0(loja.testeDias); L = [['Hoje', 'Tudo do Pro liberado'], ['Dia ' + n, 'Primeira cobrança: ' + planos[proSel][1] + '. Cancele antes e não paga nada']]; }
+  if (!L) return '';
+  return `<ol class="pro-linha" aria-label="Como funciona o teste">${L.map(([q, t], i) => `<li class="${i ? '' : 'on'}"><b>${q}</b><span>${esc(t)}</span></li>`).join('')}</ol>`;
+}
+/* ---------- convite de amigo: quem entra com o código de um amigo ganha 7 dias de Pro, e o amigo também ---------- */
+const CONVITE_DIAS = 7, PLAY_URL = 'https://play.google.com/store/apps/details?id=com.marradante.ascenda';
+const conviteVale = () => !IOS_APP && !!state.profile;
+// dias de Pro ganhos: se o Pro já está ativo pelo mês grátis ou pela assinatura, ficam guardados para depois
+function ganharDiasPro(n) {
+  const r = RC();
+  if (contaFim() > Date.now() || assinaturaPlay()) { r.dias += n; save(); return false; }
+  r.proAte = Math.max(Date.now(), r.proAte) + n * 864e5; delete r.fimVisto; save(); return true;
+}
+// o convite vale uma vez por conta Google (no servidor), para conta nova: apagar o app e fazer de novo não dá mais dias
+async function conviteUsar(cod, nome, avisar) {
+  const A = state.amigos, c = A && A.curto;
+  if (!conviteVale() || !c || A.convite) return;
+  const pend = () => { A.convPend = { c: cod, n: nome || '' }; save(); };
+  if (!c.on) return pend();
+  const ct = contaLer();
+  if (!ct || !ct.rt || !contaFim()) {
+    // só quem ainda pode começar o mês grátis ganha o convite: guarda e usa depois do login
+    if (contaOferta()) { pend(); if (avisar) toast('Para ganhar os ' + CONVITE_DIAS + ' dias do convite, entre com o Google e comece o seu mês grátis. O convite fica guardado'); }
+    else { A.convite = 'sem'; delete A.convPend; save(); }
+    return;
+  }
+  try {
+    const r = await contaRpc('usar_convite', { p_codigo: c.c, p_segredo: c.seg, p_convidante: cod });
+    if (r === 'ok') {
+      A.convite = cod; delete A.convPend; save();
+      await contaTeste(true);
+      if (amigosAberto()) redesenharAmigos(); softRender();
+      toast('Convite aceito: você e ' + (nome || 'o seu amigo') + ' ganharam ' + CONVITE_DIAS + ' dias de Pro. O seu mês grátis agora vai até ' + dataCurta(contaFim()));
+    } else if (r === 'ja_usou' || r === 'velho' || r === 'proprio' || r === 'nao_existe') {
+      A.convite = r; delete A.convPend; save();
+      if (avisar && r === 'ja_usou') toast('Esta conta Google já usou um convite');
+      if (avisar && r === 'velho') toast('O convite vale para quem acabou de chegar: nos primeiros 7 dias do mês grátis');
+    } else pend();
+  } catch (e) { pend(); }
+}
+async function convidar() {
+  const A = state.amigos;
+  if (!A.nick || !A.curto) { closeLayer(); codigoLayer(); return toast('Escolha um apelido para criar o seu código de convite'); }
+  const t = msgCodigoCurto(A.curto.c);
+  if (NAT && typeof NAT.compartilharTexto === 'function') return nat('compartilharTexto', t);
+  if (navigator.share) { try { await navigator.share({ title: 'Convite do Ascenda', text: t }); } catch (e) {} return; }
+  window.open('https://wa.me/?text=' + encodeURIComponent(t), '_blank', 'noopener');
+}
+/* ---------- avaliação da Google Play: depois de uma conquista (7 e 30 dias seguidos); a Google decide se mostra ---------- */
+function pedirAvaliacao(marco, vez) {
+  if (!NAT || IOS_APP || typeof NAT.pedirAvaliacao !== 'function') return;
+  const f = lsGet(LS + '.avaliacao'), L = Array.isArray(f) ? f : [];
+  if (L.includes(marco)) return;
+  // não aparece por cima de outra janela: tenta de novo daqui a pouco
+  if ($('#layer') && $('#layer').innerHTML.trim()) { if ((vez || 0) < 6) setTimeout(() => pedirAvaliacao(marco, (vez || 0) + 1), 5000); return; }
+  lsSet(LS + '.avaliacao', L.concat([marco]));
+  setTimeout(() => nat('pedirAvaliacao'), 2500);
+}
+/* ---------- fim do cadastro: o plano montado com as respostas e, depois, o Pro ---------- */
+function planoProntoLayer() {
+  const p = state.profile, pl = state.plan; if (!p || !pl) return;
+  const treina = p.treinar !== false;
+  const L = [['alvo', 'Objetivo', OBJ[p.objetivo] || OBJ.saude],
+    ['comida', 'Comida', Number(pl.kcal).toLocaleString('pt-BR') + ' kcal e ' + pl.prot + ' g de proteína por dia'],
+    treina && p.dias ? ['treino', 'Treino', plural(p.dias, 'dia', 'dias') + ' por semana' + (TREINO_TIPO[p.treino] ? ' · ' + TREINO_TIPO[p.treino] : '')] : null,
+    pl.agua ? ['gota', 'Água', litros(pl.agua) + ' por dia'] : null,
+    p.dorme && p.acorda ? ['lua', 'Sono', 'Deitar às ' + p.dorme + ' e acordar às ' + p.acorda] : null,
+    (p.habitos || []).length ? ['check', 'Hábitos', plural(p.habitos.length, 'hábito', 'hábitos') + ' para começar'] : null,
+    ['fogo', 'Sequência', 'Cumpra 3 missões por dia para manter a sua sequência']].filter(Boolean);
+  const nome = String(p.nome || '').trim().split(/\s+/)[0];
+  $('#layer').innerHTML = `<div class="layer" role="dialog" aria-modal="true" aria-labelledby="pp-t"><div class="card dialog stack pro-dlg" id="plano-pronto">
+    <div class="pro-topo"><span class="tag">Plano pronto</span><h3 id="pp-t" tabindex="-1">${esc(nome ? 'Seu plano está pronto, ' + nome : 'Seu plano está pronto')}</h3><p class="muted">Montado com as suas respostas. Ele se ajusta conforme você usa o app.</p></div>
+    <ul class="pro-lista">${L.map(([ic, t, x]) => `<li><span class="pro-ic">${ico(I[ic])}</span><span><b>${t}</b><br><small>${esc(x)}</small></span></li>`).join('')}</ul>
+    <button class="btn key pri full" data-a="planoOk">Continuar</button>
+    ${conviteVale() ? '<button class="link" data-a="planoConvite" style="justify-self:center">Um amigo te convidou? Coloque o código dele</button>' : ''}</div></div>`;
+  const h = $('#pp-t'); if (h) h.focus();
 }
 function proLayer(origem) {
   if (origem) proCodAberto = false;
-  const r = RC(), p = state.profile, semTreino = p.treinar === false, ano = new Date().getFullYear();
+  const r = RC(), p = state.profile, semTreino = p.treinar === false, ano = new Date().getFullYear(), po = PRO_OBJ[p.objetivo];
+  const cf = contaFim(), faltam = Math.max(1, Math.ceil((cf - Date.now()) / 864e5));
   const TIT = { marco: ['Você já terminou 3 este ano!', 'Que tal ver a sua estante de ' + ano + ' completa e definir uma meta para o ano?'], treino: ['Monte o treino do seu jeito', 'Escolha o treino de cada dia e crie os seus, com a evolução das cargas e o relatório completo.'], cargas: ['Veja a sua força crescer', 'O gráfico de cada exercício mostra quanto você evoluiu desde o primeiro treino.'], relatorio: ['O seu mês inteiro em gráficos', 'O relatório completo mostra cada semana, as cargas e vira uma imagem para compartilhar.'],
     habitos: ['Hábitos sem limite', 'No grátis, até ' + HAB_GRATIS + ' hábitos. Com o Pro, até ' + MAX_HAB + ', cada um com a sua missão e o seu histórico.'],
     metasRef: ['Metas para cada refeição', 'Veja quanto de calorias e proteína cabe no café, no almoço e no jantar, e quanto ainda falta em cada um.'],
     sono: ['Entenda o seu sono', 'Média da semana e do mês, horário regular de deitar, sono que faltou e o gráfico das últimas noites.'],
     boasvindas: ['1 mês de Ascenda Pro grátis', 'Use tudo do Pro por 30 dias, sem cartão. Depois, você escolhe se quer assinar.'],
+    quaseFim: [faltam <= 1 ? 'Seu mês grátis acaba amanhã' : 'Seu mês grátis acaba em ' + faltam + ' dias', 'Nada é cobrado: depois, o Pro desliga sozinho e você continua com o app grátis. Para continuar com o Pro, escolha um plano.'],
     fimTeste: ['Seu mês grátis acabou', 'Você continua com o app grátis. Para voltar a ter o Pro, assine quando quiser.'] };
-  const [titulo, sub] = TIT[origem] || (semTreino ? ['Seu app de vida, não só de treino', 'Livros, filmes, séries e hábitos com metas, estatísticas e uma retrospectiva para mostrar.'] : ['Tudo do Ascenda, sem limites', 'Treino do seu jeito, evolução das cargas, relatório completo e a sua estante do ano.']);
+  const pers = po && (!origem || origem === 'plano' || origem === 'topo' || origem === 'ficha') ? [po[0], po[1] + (contaOferta() ? ' Comece com 1 mês grátis, sem cartão.' : '')] : null;
+  const [titulo, sub] = TIT[origem] || pers || (semTreino ? ['Seu app de vida, não só de treino', 'Livros, filmes, séries e hábitos com metas, estatísticas e uma retrospectiva para mostrar.'] : ['Tudo do Ascenda, sem limites', 'Treino do seu jeito, evolução das cargas, relatório completo e a sua estante do ano.']);
   const loja = lojaInfo(), planos = planosVer();
   if (!planos[proSel]) proSel = Object.keys(planos)[0];
-  const cta = contaOferta() ? 'Ganhar 1 mês grátis com o Google' : loja ? (loja.teste && n0(loja.testeDias) ? 'Começar ' + plural(n0(loja.testeDias), 'dia', 'dias') + ' grátis' : 'Assinar o Pro') : temBilling() ? 'Começar 7 dias grátis' : contaPronta() ? '' : r.testeUsado ? (IOS || NAT ? '' : 'Assinar na Google Play') : 'Testar 7 dias grátis';
+  const cta = contaOferta() ? 'Ganhar 1 mês grátis com o Google' : loja ? (proSel === 'vitalicio' ? 'Comprar o vitalício' : loja.teste && n0(loja.testeDias) ? 'Começar ' + plural(n0(loja.testeDias), 'dia', 'dias') + ' grátis' : 'Assinar o Pro') : temBilling() ? 'Assinar o Pro' : contaPode() && !contaUsou() && !proAtivo() ? 'Ganhar 1 mês grátis com o Google' : contaPode() || IOS || NAT ? '' : 'Baixar na Google Play';
+  const ben = proBeneficios(), item = ([ic, t, x]) => `<li><span class="pro-ic">${ico(I[ic])}</span><span><b>${t}</b><br><small>${x}</small></span></li>`;
+  const nav = contaOferta() && contaNavegador() && lsGet(LS + '.contaCancelou') ? '<button class="link" data-a="contaNav" style="justify-self:center">Não conseguiu entrar? Entrar pelo navegador</button>' : '';
   $('#layer').innerHTML = `<div class="layer" role="dialog" aria-modal="true" aria-labelledby="pro-t"><div class="card dialog stack pro-dlg">
     <div class="pro-topo"><span class="tag pro">Ascenda Pro</span><h3 id="pro-t" tabindex="-1">${esc(titulo)}</h3><p class="muted">${esc(sub)}</p></div>
-    <ul class="pro-lista">${proBeneficios().map(([ic, t, x]) => `<li><span class="pro-ic">${ico(I[ic])}</span><span><b>${t}</b><br><small>${x}</small></span></li>`).join('')}</ul>
-    <div class="pro-planos" role="radiogroup" aria-label="Plano">${Object.entries(planos).map(([k, [n, preco, nota]]) => `<button class="pro-plano ${proSel === k ? 'on' : ''}" data-a="proPlano" data-v="${k}" role="radio" aria-checked="${proSel === k}">${k === 'anual' ? '<span class="pro-selo">Mais escolhido</span>' : ''}<b>${n}</b><span class="num">${preco}</span><small>${nota}</small></button>`).join('')}</div>
+    <ul class="pro-lista">${ben.slice(0, 4).map(item).join('')}</ul>
+    ${ben.length > 4 ? `<details class="pro-mais"><summary>Ver tudo o que vem no Pro</summary><ul class="pro-lista">${ben.slice(4).map(item).join('')}</ul></details>` : ''}
+    <div class="pro-planos" role="radiogroup" aria-label="Plano">${Object.entries(planos).map(([k, [n, preco, nota]]) => `<button class="pro-plano ${k === 'vitalicio' ? 'vit' : ''} ${proSel === k ? 'on' : ''}" data-a="proPlano" data-v="${k}" role="radio" aria-checked="${proSel === k}">${k === 'anual' ? '<span class="pro-selo">Mais escolhido</span>' : ''}<b>${n}</b><span class="num">${preco}</span><small>${nota}</small></button>`).join('')}</div>
+    ${proLinha(loja, planos)}
     ${cta ? `<button class="btn key pri full" data-a="proAssinar">${cta}</button>` : ''}
+    ${nav}
     ${r.dias > 0 ? `<button class="btn key full" data-a="ativarPro">Usar ${r.dias === 1 ? 'o meu 1 dia' : 'os meus ' + Math.min(7, r.dias) + ' dias'} de Pro grátis</button>` : ''}
     <small class="muted" style="text-align:center">${proNota(r, loja)}</small>
     ${loja ? `<div class="row wrap pro-links"><button class="link" data-a="proRestaurar">Restaurar compras</button>${IOS_APP ? '<button class="link" data-a="abrirTermos">Termos de uso</button>' : ''}<button class="link" data-a="abrirPriv">Privacidade</button></div>` : ''}
     ${proCodigoVale() ? (proCodAberto ? `<div class="row" style="gap:8px"><input class="inp grow" id="f-pro-cod" maxlength="20" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Código" aria-label="Código de acesso" style="text-transform:uppercase"><button class="btn key" data-a="proCodigoUsar">Usar</button></div>` : '<button class="link" data-a="proCodigo" style="justify-self:center">Tenho um código</button>') : ''}
-    <button class="link" data-a="askNo" style="justify-self:center">Agora não</button></div></div>`;
+    ${conviteVale() ? `<button class="pro-convite" data-a="convidar"><span class="pro-ic">${ico(I.pessoas)}</span><span><b>Convide um amigo</b><br><small>Quando um amigo novo entrar com o seu código, vocês dois ganham ${CONVITE_DIAS} dias de Pro</small></span></button>` : ''}
+    <button class="link" data-a="proFechar" style="justify-self:center">Agora não</button></div></div>`;
   const h = proCodAberto ? $('#f-pro-cod') : $('#pro-t'); if (h) h.focus();
 }
 
@@ -3460,8 +3607,10 @@ function botaoProTopo() {
 }
 function cardProFicha() {
   const r = RC();
+  const vit = proAtivo() && vitalicioMeu();
+  if (vit) return `<div class="card soft row between" id="pro-ficha" style="gap:12px"><span class="grow"><b>Ascenda Pro vitalício</b><br><small>Seu para sempre nesta conta ${IOS_APP ? 'Apple' : 'Google'}</small></span>${proTag}</div>`;
   if (proAtivo()) return `<div class="card soft row between" id="pro-ficha" style="gap:12px"><span class="grow"><b>Ascenda Pro ativo</b><br><small>${r.proAte > Date.now() ? 'Até ' + dataCurta(r.proAte) : 'Pela ' + NOME_LOJA}</small></span>${LOJA_APP && !(r.proAte > Date.now()) ? '<button class="link" data-a="proGerenciar">Gerenciar</button>' : proTag}</div>`;
-  return `<button class="card stack pro-teaser" id="pro-ficha" data-a="proVer" data-v="ficha" style="width:100%;text-align:left"><div class="row between"><h3>Ascenda Pro</h3>${proTag}</div><p class="muted">${state.profile.treinar === false ? 'Meta do ano de livros, filmes e séries, a sua estante do ano em imagem para os stories, o relatório do mês completo e os prêmios do Pro na trilha.' : 'Monte a sua semana e crie os seus treinos, veja a evolução das cargas, o relatório do mês completo, a meta do ano da estante e os prêmios do Pro.'} 7 dias grátis para testar.</p><span class="link" style="min-height:0">Conhecer o Pro ${ico(I.seta)}</span></button>`;
+  return `<button class="card stack pro-teaser" id="pro-ficha" data-a="proVer" data-v="ficha" style="width:100%;text-align:left"><div class="row between"><h3>Ascenda Pro</h3>${proTag}</div><p class="muted">${state.profile.treinar === false ? 'Meta do ano de livros, filmes e séries, a sua estante do ano em imagem para os stories, o relatório do mês completo e os prêmios do Pro na trilha.' : 'Monte a sua semana e crie os seus treinos, veja a evolução das cargas, o relatório do mês completo, a meta do ano da estante e os prêmios do Pro.'}${contaPode() && !contaUsou() && !proAtivo() ? ' 1 mês grátis, sem cartão.' : ''}</p><span class="link" style="min-height:0">Conhecer o Pro ${ico(I.seta)}</span></button>`;
 }
 
 
@@ -3512,9 +3661,9 @@ async function contaToken() {
   try { const j = await authPost('token?grant_type=refresh_token', { refresh_token: c.rt }); contaSessao(j); return j.access_token; }
   catch (e) { if (e.status === 400 || e.status === 401) { const d = contaLer(); if (d) { delete d.at; delete d.rt; lsSet(CONTA_K, d); } } return null; }
 }
-async function contaRpc(fn) {
+async function contaRpc(fn, args) {
   const t = await contaToken(); if (!t) throw new Error('sem sessão');
-  const r = await fetch(SUPA.url + '/rest/v1/rpc/' + fn, { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: SUPA.chave, Authorization: 'Bearer ' + t }, body: '{}' });
+  const r = await fetch(SUPA.url + '/rest/v1/rpc/' + fn, { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: SUPA.chave, Authorization: 'Bearer ' + t }, body: JSON.stringify(args || {}) });
   if (!r.ok) throw new Error('http ' + r.status);
   return r.json();
 }
@@ -3525,6 +3674,9 @@ async function contaTeste(so) {
     // a data do fim vem do relógio do servidor: o relógio do celular adiantado não estica o mês
     if (j && j.fim) { c.fim = Date.now() + (Date.parse(j.fim) - Date.parse(j.agora)); lsSet(LS + '.contaUsou', 1); }
     c.sinc = Date.now(); lsSet(CONTA_K, c);
+    try { sincAlarmes(); } catch (e) {}
+    // entrou agora: usa o convite de amigo que ficou guardado
+    if (!so && j && j.fim) setTimeout(() => { const P = state.amigos && state.amigos.convPend; if (P && !state.amigos.convite) conviteUsar(P.c, P.n, true); }, 1800);
     if (!so) {
       if (j.novo) toast('Pronto! Ascenda Pro grátis até ' + dataCurta(c.fim) + '. Sem cartão: depois, você escolhe se quer assinar');
       else if (c.fim > Date.now()) toast('Bem-vindo de volta. O seu mês grátis vai até ' + dataCurta(c.fim));
@@ -3558,6 +3710,7 @@ window.__ascConta = async r => {
   contaEsperando = false; lsSet(LS + '.contaTentando', null);
   if (!r || r.erro || !r.idToken) {
     const e = (r && r.erro) || 'vazio';
+    if (e === 'cancelado') lsSet(LS + '.contaCancelou', Date.now());
     softRender();
     if (e === 'cancelado') return;
     if (contaNavegador()) {
@@ -3634,6 +3787,7 @@ function cardConta() {
   if (!on && !contaPronta()) return '';
   if (!on) return `<div class="card stack" id="conta"><h3>Conta</h3><p class="muted">${contaUsou() ? 'Entre com o Google para usar o Pro da sua conta neste aparelho.' : 'Entre com a sua conta Google e ganhe 1 mês de Ascenda Pro, sem cartão. Depois, você escolhe se quer assinar.'}</p>
     <button class="btn key pri full" data-a="contaEntrar" ${contaEsperando ? 'disabled' : ''}>${contaEsperando ? 'Abrindo o Google…' : 'Entrar com o Google'}</button>
+    ${contaNavegador() && lsGet(LS + '.contaCancelou') ? '<button class="link" data-a="contaNav" style="justify-self:start">Não conseguiu entrar? Entrar pelo navegador</button>' : ''}
     <small class="muted">O app guarda o seu e-mail e o seu nome só para a conta e o mês grátis. Dá para apagar a conta quando quiser.</small></div>`;
   return `<div class="card stack" id="conta"><h3>Conta</h3><p><b>${esc(c.nome || c.email)}</b>${c.nome && c.email ? '<br><small class="muted">' + esc(c.email) + '</small>' : ''}</p>
     <p class="muted">${fim > Date.now() ? 'Mês grátis do Pro até ' + dataCurta(fim) + '. Depois, o Pro desliga sozinho se você não assinar: nada é cobrado.' : fim ? 'O mês grátis desta conta já acabou. Você continua com o app grátis.' : 'Conferindo o mês grátis…'}</p>
@@ -3725,17 +3879,18 @@ async function adicionarCodigoCurto(cod, el) {
   const row = Array.isArray(r) && r[0]; if (!row) return toast('Não achei o código ' + codBonito(cod) + '. Confira as letras e os números');
   const ja = !!loc[cod] && !loc[cod].pend; loc[cod] = cartaoDe(cod, row.dados || {}, loc[cod]); save(); fim();
   toast(ja ? 'Placar de ' + loc[cod].n + ' atualizado' : loc[cod].n + ' agora é seu amigo. Ele também vai ver você na lista');
+  if (!ja) conviteUsar(cod, loc[cod].n, true);
   sincAmizades(true);
 }
 const codBonito = c => c.slice(0, 3) + ' ' + c.slice(3);
-function msgCodigoCurto(c) { return 'Me adiciona no Ascenda! Código: ' + c + '\nNo app, abra Estante > Amigos e código de amigo e digite o código.'; }
+function msgCodigoCurto(c) { return 'Me adiciona no Ascenda! Código: ' + c + '\nNo app, abra Estante > Amigos e código de amigo e digite o código.' + (IOS_APP ? '' : '\nSe você é novo no Ascenda: baixe na Google Play, entre com o Google para o mês grátis e coloque o meu código. Nós dois ganhamos ' + CONVITE_DIAS + ' dias de Pro. ' + PLAY_URL); }
 
 /* ---------- amizade dos dois lados ----------
    Quando você adiciona o código de alguém, o app avisa essa pessoa: você entra na lista dela e ela
    recebe um aviso (no celular, notificação mesmo com o app fechado). Sem internet, o aviso fica
    guardado e vai quando a conexão voltar. Tirar um amigo tira dos dois lados. */
 const novosAmigos = () => Object.values((state.amigos && state.amigos.loc) || {}).filter(x => x.novo).length;
-let amzOcupado = false, amzDeNovo = false, amzSig = '', amzUlt = 0;
+let amzOcupado = false, amzDeNovo = false, amzSig = '', amzUlt = 0, convUlt = 0;
 // passa o código e a lista de amigos para o Android, que avisa de amigos novos com o app fechado
 function natAmigos() {
   if (!NAT || typeof NAT.amigosConfig !== 'function') return;
@@ -3757,7 +3912,7 @@ async function sincAmizades(forca) {
   if (amzOcupado) { if (forca) amzDeNovo = true; return; }
   if (!forca && Date.now() - amzUlt < 20000) return;
   amzOcupado = true; amzDeNovo = false; amzUlt = Date.now();
-  let mudou = false, novos = [];
+  let mudou = false, novos = [], convGanhos = 0;
   try {
     if (!A.curto.on) { await registrarCodigo(); if (!(state.amigos.curto || {}).on) return; }
     const c = state.amigos.curto, loc = A.loc || (A.loc = {}), eu = { p_codigo: c.c, p_segredo: c.seg };
@@ -3789,11 +3944,15 @@ async function sincAmizades(forca) {
         novos.push(loc[cod].n); mudou = true;
       });
     }
+    // 4. convites: o seu, que ficou esperando o código entrar no servidor, e os amigos que entraram pelo seu
+    if (A.convPend && !A.convite) await conviteUsar(A.convPend.c, A.convPend.n, false);
+    if (conviteVale() && Date.now() - convUlt > 10 * 6e4) { convUlt = Date.now(); const n = await supaRpc('meus_convites', eu); if (n > 0) convGanhos = n; }
   } catch (e) { /* sem internet: tenta de novo depois */ }
   finally { amzOcupado = false; if (amzDeNovo) setTimeout(() => sincAmizades(true), 300); }
   if (mudou) save();
   natAmigos();
   if (novos.length) avisoMotiv(novos.length === 1 ? novos[0] + ' adicionou você' : novos.length + ' pessoas adicionaram você', 'Vocês agora estão no placar um do outro. Toque no botão de amigos, ao lado do XP.');
+  if (convGanhos) { const ja = ganharDiasPro(CONVITE_DIAS * convGanhos); avisoMotiv(convGanhos === 1 ? 'Um amigo entrou pelo seu convite' : convGanhos + ' amigos entraram pelo seu convite', 'Você ganhou ' + CONVITE_DIAS * convGanhos + ' dias de Pro' + (ja ? ', já valendo.' : '. Eles ficaram guardados na Ficha.')); softRender(); }
   if (mudou) { if (amigosAberto()) redesenharAmigos(); else softRender(); }
 }
 // lista do placar da semana, com você e os amigos
@@ -3845,7 +4004,7 @@ function codigoLayer(re) {
        ${A.curto.on ? '' : '<div class="cod-status off" role="status"><span>Sem internet agora, mas o código já vale: pode mandar. Os amigos veem você assim que este celular se conectar.</span><button class="btn key sm" data-a="codTentar">Tentar agora</button></div>'}`
       : `<p class="muted">Você apagou o seu código. Os amigos não veem mais o seu placar até você criar outro.</p><button class="btn key pri full" data-a="codNovo">Criar um código novo</button>`;
     const add = `<div class="stack" style="gap:6px"><span class="lab">Adicionar amigo</span><div class="row"><input class="inp grow" id="f-amg-add" placeholder="Código, ex.: K7P 2QX" autocapitalize="characters" autocomplete="off" aria-label="Código do amigo"><button class="btn key pri" data-a="amgCod" data-campo="f-amg-add" data-fim="sheet">Adicionar</button></div>
-       <small class="muted">Quando você adiciona alguém, você também entra na lista dele, e ele recebe um aviso.</small></div>`;
+       <small class="muted">Quando você adiciona alguém, você também entra na lista dele, e ele recebe um aviso.${conviteVale() ? ' Amigo novo no Ascenda (no mês grátis da conta Google) que coloca o seu código: vocês dois ganham ' + CONVITE_DIAS + ' dias de Pro.' : ''}</small></div>`;
     const lista = n ? `<div class="stack" style="gap:4px"><span class="lab">Placar da semana</span><ol class="amg-lista">${placarAmigos().map((x, i) => linhaAmigo(x, i)).join('')}</ol></div>
        <button class="btn key full" data-a="amgVerEstante">${ico(I.estante)}O que eles leem e assistem</button>`
       : `<p class="muted amg-vazio">Ninguém aqui ainda. Mande o seu código para os amigos ou digite o código de alguém.</p>`;
@@ -5882,6 +6041,12 @@ const A = {
   finish: () => finishTreino(),
   askOk: () => { const cb = askCb; closeLayer(); cb && cb(); },
   askNo: () => closeLayer(),
+  planoOk: () => { closeLayer(); if (!proAtivo()) proLayer('plano'); else toast('Cumpra 3 missões hoje para começar a sua sequência'); },
+  planoConvite: () => { closeLayer(); codigoLayer(); sincAmizades(true); toast(state.amigos.nick ? 'Digite o código do seu amigo em "Adicionar amigo"' : 'Escolha um apelido e depois digite o código do seu amigo'); },
+  proFechar: () => { closeLayer(); if (despedidaPode()) setTimeout(() => { if (!$('#layer').innerHTML) despedidaLayer(); }, 300); },
+  despAssinar: () => { closeLayer(); nat('assinar', 'despedida'); },
+  convidar: () => convidar(),
+  contaNav: () => { closeLayer(); contaPeloNavegador(); },
   qlogV: el => { const i = $('#f-qlog'); if (!i) return; i.value = el.dataset.v; A.qlogOk({ dataset: { id: i.dataset.id } }); },
   qlogAbrir: el => { closeLayer(); setRoute('h-' + el.dataset.id); },
   qlogOk: el => {
@@ -6149,7 +6314,7 @@ const A = {
   abrirPriv: () => { location.href = 'privacidade.html'; },
   abrirAjustes: () => nat('abrirAjustes'),
   alarmeExato: () => nat('pedirAlarmeExato'),
-  proPlano: el => { proSel = el.dataset.v === 'mensal' ? 'mensal' : 'anual'; proLayer(); },
+  proPlano: el => { const v = el.dataset.v; proSel = v === 'mensal' || v === 'vitalicio' ? v : 'anual'; proLayer(); },
   proCodigo: () => { proCodAberto = true; proLayer(); const i = $('#f-pro-cod'); if (i) i.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); A.proCodigoUsar(); } }); },
   proCodigoUsar: () => {
     const cod = String(($('#f-pro-cod') || {}).value || '').toUpperCase().replace(/[^A-Z0-9]/g, ''), dias = PRO_CODIGOS[cod], r = RC();
@@ -6160,11 +6325,12 @@ const A = {
     r.codigos[cod] = Date.now(); r.proAte = Math.max(Date.now(), r.proAte) + dias * 864e5; delete r.fimVisto;
     proCodAberto = false; save(); closeLayer(); render(); toast('Código aceito. O Pro está ativo por ' + dias + ' dias');
   },
-  proAssinar: () => {
+  proAssinar: async () => {
     if (contaOferta()) { closeLayer(); contaEntrar(); return; }
     if (temBilling()) { nat('assinar', proSel); closeLayer(); return; }
-    const r = RC();
-    if (!r.testeUsado) { r.testeUsado = Date.now(); r.proAte = Math.max(Date.now(), r.proAte) + 7 * 864e5; delete r.fimVisto; save(); closeLayer(); render(); toast('Pro liberado por 7 dias. Defina a sua meta do ano na Estante'); return; }
+    // o mês grátis fica preso à conta Google no servidor: não há teste local que volte apagando o app
+    if (contaPode() && !contaUsou() && !proAtivo()) { closeLayer(); toast('Conectando…'); await contaConfig(); if (contaPronta()) contaEntrar(); else toast('Sem conexão com o servidor agora. Confira a internet e tente de novo'); return; }
+    if (!IOS && !NAT) { window.open(PLAY_URL, '_blank', 'noopener'); return; }
     toast(IOS ? 'No iPhone, a assinatura ainda não está disponível. Os dias de Pro que você ganha na trilha continuam valendo' : 'A assinatura fica disponível no app da Google Play');
   },
   metaEditar: () => { vd.meta = true; render(); },
@@ -6259,7 +6425,7 @@ document.addEventListener('input', ev => czInput(ev.target));
 document.addEventListener('keydown', ev => {
   const lay = $('#layer .layer');
   if (lay) {
-    if (ev.key === 'Escape') { ev.preventDefault(); const b = lay.querySelector('[data-a="askNo"], [data-a="alarmOk"], .lvup [data-a="closeLayer"]'); if (b) b.click(); return; }
+    if (ev.key === 'Escape') { ev.preventDefault(); const b = lay.querySelector('[data-a="askNo"], [data-a="proFechar"], [data-a="alarmOk"], .lvup [data-a="closeLayer"]'); if (b) b.click(); return; }
     if (ev.key === 'Enter' && ev.target && ev.target.id === 'f-qlog') { ev.preventDefault(); A.qlogOk({ dataset: { id: ev.target.dataset.id } }); return; }
     if (ev.key === 'Tab') { const f = [...lay.querySelectorAll('button, input, select, textarea, [href]')].filter(x => !x.disabled); if (!f.length) return; const i = f.indexOf(document.activeElement); if (ev.shiftKey && i <= 0) { ev.preventDefault(); f[f.length - 1].focus(); } else if (!ev.shiftKey && (i === -1 || i === f.length - 1)) { ev.preventDefault(); f[0].focus(); } }
     return;
@@ -6311,7 +6477,7 @@ let guarda = false;
 function armar() { if (guarda) return; try { history.replaceState({ asc: 'base' }, '', location.href); history.pushState({ asc: 1 }, '', '#' + route); guarda = true; } catch (e) {} }
 function fecharTopo() {
   const lay = $('#layer .layer');
-  if (lay) { const b = lay.querySelector('[data-a="askNo"], [data-a="alarmOk"], .lvup [data-a="closeLayer"]'); if (b) b.click(); else $('#layer').innerHTML = ''; return true; }
+  if (lay) { const b = lay.querySelector('[data-a="askNo"], [data-a="proFechar"], [data-a="alarmOk"], .lvup [data-a="closeLayer"]'); if (b) b.click(); else $('#layer').innerHTML = ''; return true; }
   if (ses && !$('#player').hidden) { A.playerClose(); return true; }
   if (cz.open) { if (cz.d && JSON.stringify(cz.d) !== cz.d0) ask('Sair sem salvar?', 'As mudanças feitas em Personalizar ainda não foram salvas.', 'Sair sem salvar', A.czCancel); else A.czCancel(); return true; }
   return false;
