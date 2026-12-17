@@ -508,6 +508,10 @@ hr.sep{border:0;border-top:1px solid var(--line);margin:2px 0;width:100%}
 .pro-plano .num{font-weight:800}
 .pro-selo{position:absolute;top:-10px;right:10px;padding:2px 8px;border-radius:999px;background:var(--grad);color:#fff;font-size:calc(11px*var(--fs,1));font-weight:800}
 .pro-plano.vit{grid-column:1/-1}
+.pro-x{position:sticky;top:-6px;z-index:2;justify-self:end;width:40px;height:40px;margin:-8px -8px -54px 0;border:0;border-radius:50%;display:grid;place-items:center;background:color-mix(in srgb,var(--surface2) 85%,transparent);color:var(--ink2);opacity:.8;cursor:pointer}
+.pro-x:hover,.pro-x:focus-visible{opacity:1}
+.pro-x svg{width:18px;height:18px}
+.pro-dlg .pro-topo{padding-right:34px}
 .pro-linha{list-style:none;margin:0 0 0 8px;padding:0;display:grid;gap:10px;border-left:2px solid var(--line)}
 .pro-linha li{position:relative;padding-left:16px;display:grid;gap:1px}
 .pro-linha li::before{content:'';position:absolute;left:-8px;top:3px;width:14px;height:14px;border-radius:50%;background:var(--surface2);border:2px solid var(--line);box-sizing:border-box}
@@ -3517,6 +3521,7 @@ function proLayer(origem) {
   const ben = proBeneficios(), item = ([ic, t, x]) => `<li><span class="pro-ic">${ico(I[ic])}</span><span><b>${t}</b><br><small>${x}</small></span></li>`;
   const nav = contaOferta() && contaNavegador() && lsGet(LS + '.contaCancelou') ? '<button class="link" data-a="contaNav" style="justify-self:center">Não conseguiu entrar? Entrar pelo navegador</button>' : '';
   $('#layer').innerHTML = `<div class="layer" role="dialog" aria-modal="true" aria-labelledby="pro-t"><div class="card dialog stack pro-dlg">
+    <button class="pro-x" data-a="proFechar" aria-label="Agora não">${ico(I.x)}</button>
     <div class="pro-topo"><span class="tag pro">Ascenda Pro</span><h3 id="pro-t" tabindex="-1">${esc(titulo)}</h3><p class="muted">${esc(sub)}</p></div>
     <ul class="pro-lista">${ben.slice(0, 4).map(item).join('')}</ul>
     ${ben.length > 4 ? `<details class="pro-mais"><summary>Ver tudo o que vem no Pro</summary><ul class="pro-lista">${ben.slice(4).map(item).join('')}</ul></details>` : ''}
