@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#0D0819">
+<title>Voltar para o Ascenda</title>
+<style>
+  body { margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 24px; box-sizing: border-box;
+    background: #0D0819; color: #F3EEFF; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; text-align: center; }
+  .c { max-width: 360px; }
+  h1 { font-size: 24px; margin: 0 0 10px; }
+  p { color: #C9BFE6; line-height: 1.5; margin: 0; }
+  a.b { display: block; margin: 24px 0 0; padding: 16px; border-radius: 14px; background: #8B5CF6; color: #fff;
+    font-weight: 700; font-size: 17px; text-decoration: none; }
+</style>
+</head>
+<body>
+<div class="c">
+  <h1 id="t">Ascenda</h1>
+  <p id="m">Esta página leva você de volta ao app depois de entrar com o Google.</p>
+  <a class="b" id="b" href="./">Abrir o Ascenda</a>
+</div>
+<script>
+// Volta do login com o Google feito no navegador (quando o seletor de contas do Android falha).
+// O Supabase manda a sessão no fim do endereço; a página entrega só ao app do Ascenda (package fixo) e limpa o endereço.
+(() => {
+  const p = new URLSearchParams(location.hash.slice(1));
+  new URLSearchParams(location.search).forEach((v, k) => { if (!p.has(k)) p.set(k, v); });
+  try { history.replaceState(null, '', location.pathname); } catch (e) {}
+  const ok = p.has('access_token'), erro = p.get('error_description') || p.get('error');
+  if (!ok && !erro) return;
+  const q = new URLSearchParams();
+  ['access_token', 'refresh_token', 'expires_in', 'token_type', 'error', 'error_description'].forEach(k => { if (p.get(k)) q.set(k, p.get(k)); });
+  const ua = navigator.userAgent, android = /Android/i.test(ua);
+  const link = android && !/Firefox/i.test(ua)
+    ? 'intent://conta?' + q.toString() + '#Intent;scheme=ascenda;package=com.marradante.ascenda;end'
+    : 'ascenda://conta?' + q.toString();
+  const t = document.getElementById('t'), m = document.getElementById('m'), b = document.getElementById('b');
+  t.textContent = ok ? 'Pronto, você entrou' : 'O login não terminou';
+  if (!android) {
+    m.textContent = 'Abra o Ascenda no celular Android onde você tocou em "Entrar com o Google".';
+    b.style.display = 'none';
+    return;
+  }
+  m.textContent = ok ? 'Toque no botão para voltar ao app e liberar o seu mês de Pro grátis.' : 'Volte ao app e tente de novo.';
+  b.textContent = 'Voltar para o Ascenda';
+  b.href = link;
+  setTimeout(() => { location.href = link; }, 300);
+})();
+</script>
+</body>
+</html>

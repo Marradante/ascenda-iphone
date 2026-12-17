@@ -1,6 +1,6 @@
 /* Ascenda no iPhone: guarda o app no aparelho para abrir sem internet. */
-const VERSAO = 'ascenda-d788ac4074';
-const ARQUIVOS = ["./", "apple-touch-icon.png", "bricolage-grotesque-600.woff2", "bricolage-grotesque-800.woff2", "figtree-400.woff2", "figtree-500.woff2", "figtree-600.woff2", "figtree-700.woff2", "icon-192.png", "icon-512.png", "manifest.webmanifest", "privacidade.html", "suporte.html"];
+const VERSAO = 'ascenda-44dfdeab15';
+const ARQUIVOS = ["./", "apple-touch-icon.png", "bricolage-grotesque-600.woff2", "bricolage-grotesque-800.woff2", "figtree-400.woff2", "figtree-500.woff2", "figtree-600.woff2", "figtree-700.woff2", "icon-192.png", "icon-512.png", "manifest.webmanifest", "privacidade.html", "suporte.html", "volta.html"];
 
 self.addEventListener('install', ev => {
   ev.waitUntil((async () => {

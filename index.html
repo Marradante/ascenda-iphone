@@ -3533,11 +3533,21 @@ async function contaTeste(so) {
   } catch (e) { if (!so) toast('Você entrou, mas não deu para liberar o Pro agora. Confira a internet e abra o app de novo'); }
   if (booted) softRender();
 }
+// app Android com a volta pelo navegador (ascenda://conta): dá para entrar sem o seletor de contas
+const contaNavegador = () => !!NAT && typeof NAT.contaVolta === 'function';
+const CONTA_VOLTA_URL = 'https://marradante.github.io/ascenda-iphone/volta.html';
+function contaPeloNavegador() {
+  const url = SUPA.url + '/auth/v1/authorize?provider=google&redirect_to=' + encodeURIComponent(CONTA_VOLTA_URL);
+  if (nat('abrirLink', url) === false) return toast('Não deu para abrir o navegador. Confira se o celular tem um navegador instalado');
+  toast('Entre com o Google no navegador. No fim, toque em "Voltar para o Ascenda"');
+}
 function contaEntrar() {
   if (!contaPronta()) return toast('A conta ainda não está disponível. Tente mais tarde');
   if (NAT) {
+    // o seletor de contas já falhou (ou fechou o app) neste celular: vai direto pelo navegador
+    if (contaNavegador() && lsGet(LS + '.contaNativoRuim')) return contaPeloNavegador();
     contaNonce = Array.from(aleatorio(16), b => b.toString(16).padStart(2, '0')).join('');
-    contaEsperando = true; softRender();
+    contaEsperando = true; lsSet(LS + '.contaTentando', Date.now()); softRender();
     nat('entrarGoogle', contaCfg.google_client_id, contaNonce); // a resposta vem em window.__ascConta
     return;
   }
@@ -3545,17 +3555,30 @@ function contaEntrar() {
 }
 // resposta do Android: o token do Google vira uma sessão no Supabase
 window.__ascConta = async r => {
-  contaEsperando = false;
+  contaEsperando = false; lsSet(LS + '.contaTentando', null);
   if (!r || r.erro || !r.idToken) {
-    if (!(r && r.erro === 'cancelado')) toast(r && r.erro === 'semConta' ? 'Nenhuma conta Google neste celular. Adicione uma nas configurações do Android e tente de novo' : 'Não deu para entrar com o Google. Tente de novo');
-    softRender(); return;
+    const e = (r && r.erro) || 'vazio';
+    softRender();
+    if (e === 'cancelado') return;
+    if (contaNavegador()) {
+      // o seletor de contas não funcionou neste celular: daqui em diante, pelo navegador
+      lsSet(LS + '.contaNativoRuim', 1);
+      toast(e === 'semConta' ? 'Nenhuma conta Google no celular. Vamos entrar pelo navegador' : 'O Google não abriu aqui (' + e + '). Vamos entrar pelo navegador');
+      setTimeout(contaPeloNavegador, 2200);
+      return;
+    }
+    toast(e === 'semConta' ? 'Nenhuma conta Google neste celular. Adicione uma nas configurações do Android e tente de novo' : 'Não deu para entrar com o Google (' + e + '). Tente de novo');
+    return;
   }
   try { contaSessao(await authPost('token?grant_type=id_token', { provider: 'google', id_token: r.idToken, nonce: contaNonce })); await contaTeste(false); }
-  catch (e) { toast('Não deu para entrar com o Google. Tente de novo'); }
+  catch (e) { toast('Não deu para entrar com o Google (' + (e.status || 'rede') + '). Tente de novo'); }
   softRender();
 };
-async function contaVoltou() {
-  const q = CONTA_VOLTA; if (!q) return;
+// volta do login feito no navegador: o Android guarda ascenda://conta?... e avisa a página
+const natVolta = () => { const t = nat('contaVolta'); try { return t ? JSON.parse(t) : null; } catch (e) { return null; } };
+window.__ascContaVolta = async () => { const q = natVolta(); if (!q) return; await contaVoltou(q); softRender(); setTimeout(falhaOferecer, 2500); };
+async function contaVoltou(q0) {
+  const q = q0 || CONTA_VOLTA; if (!q) return;
   if (q.error) return toast(q.error === 'access_denied' ? 'Login cancelado' : 'Não deu para entrar com o Google');
   if (!q.access_token) return;
   try {
@@ -3565,12 +3588,32 @@ async function contaVoltou() {
   } catch (e) { toast('Não deu para entrar com o Google'); }
 }
 async function contaBoot() {
+  // o app fechou no meio do seletor de contas: da próxima vez, entra pelo navegador
+  const tentou = n0(lsGet(LS + '.contaTentando'));
+  if (tentou) { lsSet(LS + '.contaTentando', null); if (contaNavegador() && Date.now() - tentou < 15 * 6e4) lsSet(LS + '.contaNativoRuim', 1); }
   await contaConfig();
   await contaVoltou();
+  const nq = natVolta(); if (nq) await contaVoltou(nq);
+  setTimeout(falhaOferecer, 3000);
   const c = contaLer();
   if (c && c.rt && Date.now() - n0(c.sinc) > 12 * 36e5) await contaTeste(true);
   avisoFimPro();
   if (booted) softRender();
+}
+// o Android anotou um erro (o app fechou sozinho ou o login falhou): pergunta se pode enviar
+function falhaOferecer(vez) {
+  vez = vez || 0;
+  if (!NAT || typeof NAT.falhas !== 'function') return;
+  // não atropela outra janela aberta (boas-vindas, Pro...): tenta de novo daqui a pouco
+  if ($('#layer') && $('#layer').innerHTML.trim()) { if (vez < 20) setTimeout(() => falhaOferecer(vez + 1), 4000); return; }
+  const f = nat('falhas'); if (!f) return;
+  const fechou = f.indexOf('[fechou]') >= 0 || f.indexOf('[pagina]') >= 0;
+  ask(fechou ? 'O Ascenda fechou sozinho' : f.indexOf('[compra]') >= 0 ? 'A tela de compra deu erro' : 'O login com o Google deu erro',
+    'Quer enviar o relatório do erro para o desenvolvedor consertar? Vai só o erro técnico (onde o app quebrou e o modelo do celular), sem os seus dados.',
+    'Enviar relatório', async () => {
+      try { await supaRpc('registrar_falha', { p_onde: 'android', p_texto: f }); toast('Relatório enviado. Obrigado!'); }
+      catch (e) { toast('Não deu para enviar agora. Confira a internet'); }
+    });
 }
 function contaSair() {
   ask('Sair da conta?', 'Neste aparelho, o Pro do mês grátis fica desligado até você entrar de novo. Os dados do app continuam aqui.', 'Sair', async () => {
